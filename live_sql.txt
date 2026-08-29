@@ -1,0 +1,17 @@
+MySQL Setup Example (local development only)
+===========================================
+
+# Connect to your local MySQL server
+mysql -u your_mysql_user -p
+
+# Create/select database if needed
+SHOW DATABASES;
+USE ovms_db;
+
+DESCRIBE visitor;
+SELECT id, name, phone, host, status, checkin_time FROM visitor;
+
+# NOTE:
+# The project expects a local MySQL server and a database named ovms_db.
+# Database credentials are configured through environment variables in backend/.env.
+# The repository does not include the production database, schema dump, or real credentials.

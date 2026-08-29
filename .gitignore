@@ -1,0 +1,65 @@
+# Python
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Node / frontend caches
+.vite/
+frontend/.vite/
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+
+# Environment and secrets
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+credentials.txt
+credential.txt
+backend/credentials.txt
+backend/credential.txt
+*.pem
+*.key
+*.tmp
+*.temp
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Generated runtime / exports
+uploads/
+generated/
+exports/
+output/
+*.pdf
+*.png
+*.jpg
+*.jpeg
+
+
+!doc/
+!doc/1.png
+!doc/2.png
+!doc/3.png
+!doc/4.png
+!doc/5.png
+!doc/6.png
