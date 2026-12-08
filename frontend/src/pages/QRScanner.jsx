@@ -18,7 +18,7 @@ export default function QRScanner() {
 
   const startScanner = async () => {
     setResult(null); setError('');
-    if (scannerRef.current) { try { await scannerRef.current.stop(); } catch (e) {} }
+    if (scannerRef.current) { try { await scannerRef.current.stop(); } catch { /* Scanner may already be stopped. */ } }
 
     try {
       const html5QrCode = new Html5Qrcode('qr-reader');
@@ -38,13 +38,13 @@ export default function QRScanner() {
         () => {}
       );
       setScanning(true);
-    } catch (err) {
+    } catch {
       setError('Camera access denied. Use manual entry below.');
     }
   };
 
   const stopScanner = async () => {
-    if (scannerRef.current) { try { await scannerRef.current.stop(); } catch (e) {} scannerRef.current = null; }
+    if (scannerRef.current) { try { await scannerRef.current.stop(); } catch { /* Scanner may already be stopped. */ } scannerRef.current = null; }
     setScanning(false);
   };
 

@@ -15,7 +15,6 @@ const initialForm = {
 export default function RegisterVisitor() {
   const [form, setForm] = useState(initialForm);
   const [qrData, setQrData] = useState(null);
-  const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
@@ -58,7 +57,6 @@ export default function RegisterVisitor() {
       if (payload.expected_checkout) payload.expected_checkout = new Date(payload.expected_checkout).toISOString();
       const response = await registerVisitor(payload);
       setQrData(response.data?.qrToken || response.data?.visitor?.qr_token);
-      setSuccessMsg(response.data?.message || 'Visitor Registered');
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed.');
     } finally {
@@ -69,7 +67,7 @@ export default function RegisterVisitor() {
   const handlePrint = () => { setTimeout(() => { window.print(); }, 100); };
 
   const handleReset = () => {
-    setForm(initialForm); setQrData(null); setSuccessMsg(''); setError('');
+    setForm(initialForm); setQrData(null); setError('');
   };
 
   // Success state

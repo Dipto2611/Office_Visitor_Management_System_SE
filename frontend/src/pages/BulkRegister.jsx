@@ -27,7 +27,7 @@ export default function BulkRegister() {
 
     const ext = selected.name.split('.').pop().toLowerCase();
     if (!['csv', 'xlsx', 'xls'].includes(ext)) {
-      setError('Unsupported file type. Please upload CSV or XLSX.');
+      setError('Unsupported file type. Please upload CSV, XLSX, or XLS.');
       return;
     }
 
@@ -53,7 +53,7 @@ export default function BulkRegister() {
         error: () => setError('Failed to parse CSV file.')
       });
     } else {
-      // For XLSX, we can't preview client-side without a heavy library,
+      // Excel files are previewed by the backend to avoid a heavy frontend library.
       // so just show a file-selected state and let the backend parse it
       setPreviewData([{ name: `(${selected.name} — Preview not available for Excel. Will be parsed on server.)` }]);
     }
@@ -102,17 +102,6 @@ export default function BulkRegister() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDownloadTemplate = () => {
-    const csvContent = 'name,phone,email\nJohn Doe,9876543210,john@example.com\nJane Smith,8765432109,jane@example.com\n';
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'bulk_register_template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleReset = () => {
@@ -319,7 +308,7 @@ export default function BulkRegister() {
                 {file ? file.name : 'Click to upload CSV or Excel file'}
               </p>
               <p className="text-xs text-slate-400 mt-1.5">
-                {file ? `${(file.size / 1024).toFixed(1)} KB` : 'Supports .csv and .xlsx — Max 200 entries'}
+                {file ? `${(file.size / 1024).toFixed(1)} KB` : 'Supports .csv, .xlsx, and .xls — Max 200 entries'}
               </p>
               {file && (
                 <button

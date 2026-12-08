@@ -10,5 +10,6 @@ cryptography==42.0.5
 reportlab==4.1.0
 qrcode==7.4.2
 openpyxl==3.1.2
+xlrd==2.0.1
 pandas==2.2.1
 pytz==2024.1

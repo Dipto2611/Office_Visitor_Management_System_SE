@@ -227,7 +227,9 @@ For Linux production hosting, run the backend from its directory with:
 gunicorn --bind 0.0.0.0:$PORT app:app
 ```
 
-Set `APP_ENV=production` in the hosting environment. On Render, set `PYTHON_VERSION=3.12.10` to match the locally tested runtime; this avoids relying on Render's current 3.14 default, which has not been validated with the pinned packages. The production app refuses missing or example secret/database values, rejects the TiDB `root` account, and requires HTTPS frontend origins in `CORS_ORIGINS`. Configure `MYSQL_USER` as a dedicated non-root TiDB account with the instance-generated username prefix. Database initialization credentials and private account passwords are for the approved one-time initializer only; do not add them to the deployed service environment.
+For Render, set the service root directory to `backend`, the build command to `pip install -r requirements.txt`, and the start command to `gunicorn --bind 0.0.0.0:$PORT app:app`. Set `PYTHON_VERSION=3.12.10` to match the locally tested runtime; this avoids relying on Render's current 3.14 default, which has not been validated with the pinned packages.
+
+Set `APP_ENV=production` and configure `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DB`, `SECRET_KEY`, `JWT_SECRET_KEY`, `CORS_ORIGINS`, `ADMIN_EMAIL`, `RECEPTIONIST_EMAIL`, `PUBLIC_DEMO_ADMIN_EMAIL`, and `PUBLIC_DEMO_RECEPTIONIST_EMAIL` in Render. Use the dedicated non-root TiDB runtime account, separate signing keys, and only the HTTPS Vercel origin in `CORS_ORIGINS`; `MYSQL_SSL_CA` is optional when using Python's system CA store. The production app rejects missing or example secret/database values, rejects the TiDB `root` account, and verifies TLS certificates and hostnames. Database initialization credentials and private account passwords are for the approved one-time initializer only; do not add them to the deployed service environment.
 
 ### Start the Frontend
 
@@ -247,7 +249,7 @@ http://localhost:5173
 
 ### Vercel Frontend
 
-Set the Vercel project root directory to `frontend`, use the Vite framework preset, build with `npm run build`, and use `dist` as the output directory. `frontend/vercel.json` provides the SPA fallback required by the app's `BrowserRouter`. Configure `VITE_API_URL` to the Render API URL ending in `/api`; configure `VITE_DEMO_*` only with the dedicated public demo-account credentials. Do not put database credentials or private signing keys in Vercel.
+Set the Vercel project root directory to `frontend`, use the Vite framework preset, build with `npm run build`, and use `dist` as the output directory. `frontend/vercel.json` provides the SPA fallback required by the app's `BrowserRouter`. Set `VITE_API_URL` to the Render API URL ending in `/api`, and set `VITE_DEMO_ADMIN_EMAIL`, `VITE_DEMO_ADMIN_PASSWORD`, `VITE_DEMO_RECEPTIONIST_EMAIL`, and `VITE_DEMO_RECEPTIONIST_PASSWORD` to the dedicated public demo account credentials. These demo credentials are embedded in the frontend bundle; do not put database credentials, private account passwords, or signing keys in Vercel.
 
 ## Application Workflow
 
@@ -255,7 +257,7 @@ Set the Vercel project root directory to `frontend`, use the Vite framework pres
 2. Log in using a configured account.
 3. View the dashboard.
 4. Register a visitor individually.
-5. Upload a CSV/XLSX file for bulk registration.
+5. Upload a CSV/XLSX/XLS file for bulk registration.
 6. Generate visitor QR codes and badges.
 7. Use the QR scanner for check-in and check-out.
 8. Monitor visitor status and overstay conditions.

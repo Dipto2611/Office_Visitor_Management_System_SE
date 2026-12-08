@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getDashboardData, getAnalyticsData } from '../services/api';
 import VisitorTable from '../components/VisitorTable';
 import { 
@@ -22,7 +22,7 @@ export default function Dashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -41,14 +41,14 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [searchTerm, filterStatus]);
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       fetchData();
     }, 300);
     return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm, filterStatus]);
+  }, [fetchData]);
 
   const stats = analytics ? [
     { label: 'Total', value: analytics.total_visitors, icon: Users, bg: 'bg-indigo-50', text: 'text-indigo-600' },

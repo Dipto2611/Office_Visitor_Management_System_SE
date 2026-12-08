@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react'; 
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/authContextValue';
 import { deleteVisitor } from '../services/api';
 import ConfirmModal from './ConfirmModal';
 import BadgePrint from './BadgePrint';

@@ -166,6 +166,9 @@ def get_ist_now():
 def is_public_demo_account(user):
     return (user.email or '').strip().casefold() in app.config['PUBLIC_DEMO_ACCOUNT_EMAILS']
 
+def can_demo_account_access_visitor(user, visitor):
+    return not is_public_demo_account(user) or visitor.user_id == user.id
+
 # ================= MODELS =================
 
 class User(db.Model):
@@ -511,10 +514,12 @@ def bulk_register(current_user):
     try:
         if filename.endswith('.csv'):
             df = pd.read_csv(file)
-        elif filename.endswith(('.xlsx', '.xls')):
+        elif filename.endswith('.xlsx'):
             df = pd.read_excel(file, engine='openpyxl')
+        elif filename.endswith('.xls'):
+            df = pd.read_excel(file, engine='xlrd')
         else:
-            return jsonify({'message': 'Unsupported file format. Use CSV or XLSX.'}), 400
+            return jsonify({'message': 'Unsupported file format. Use CSV, XLSX, or XLS.'}), 400
     except Exception as e:
         return jsonify({'message': f'Failed to parse file: {str(e)}'}), 400
     
@@ -617,6 +622,9 @@ def checkin(current_user):
     if not visitor:
         return jsonify({'message': 'Invalid QR or Visitor not found'}), 404
 
+    if not can_demo_account_access_visitor(current_user, visitor):
+        return jsonify({'message': 'Public demo accounts can only manage their own visitors.'}), 403
+
     # Check for token expiration
     if visitor.token_expires_at:
         # DB stores naive UTC-equivalent IST, so we compare safely
@@ -655,6 +663,9 @@ def checkout(current_user):
 
     if not visitor:
         return jsonify({'message': 'Invalid QR or Visitor not found'}), 404
+
+    if not can_demo_account_access_visitor(current_user, visitor):
+        return jsonify({'message': 'Public demo accounts can only manage their own visitors.'}), 403
 
     if visitor.status != "checked-in":
         return jsonify({'message': 'Visitor not checked in'}), 400
@@ -696,7 +707,7 @@ def get_dashboard(current_user):
     query = Visitor.query
 
     # Role-based restriction
-    if current_user.role != 'admin':
+    if current_user.role != 'admin' or is_public_demo_account(current_user):
         query = query.filter_by(user_id=current_user.id)
     
     # Text Search Filter
@@ -726,6 +737,9 @@ def get_dashboard(current_user):
 @token_required
 def get_analytics(current_user):
     query = Visitor.query
+    if current_user.role != 'admin' or is_public_demo_account(current_user):
+        query = query.filter_by(user_id=current_user.id)
+
     total = query.count()
     checked_in = query.filter_by(status='checked-in').count()
     checked_out = query.filter_by(status='checked-out').count()
