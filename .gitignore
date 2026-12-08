@@ -10,6 +10,8 @@ __pycache__/
 *.pyd
 
 # Node / frontend caches
+.cache/
+.tmp/
 .vite/
 frontend/.vite/
 node_modules/
@@ -24,6 +26,7 @@ backend/.env
 backend/.env.*
 frontend/.env
 frontend/.env.*
+!**/.env.example
 credentials.txt
 credential.txt
 backend/credentials.txt
@@ -54,6 +57,8 @@ output/
 *.png
 *.jpg
 *.jpeg
+/test_newstd.csv
+/test_students.csv
 
 
 !doc/

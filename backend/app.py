@@ -1,9 +1,10 @@
 import os
 import io
+import ssl
 import uuid
 from datetime import datetime, timedelta
 from functools import wraps
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify, send_file
@@ -21,24 +22,138 @@ from reportlab.lib.colors import HexColor
 
 load_dotenv()
 
+APP_ENV = os.getenv('APP_ENV', 'development').strip().lower()
+if APP_ENV not in {'development', 'production'}:
+    raise RuntimeError("APP_ENV must be 'development' or 'production'")
+
+if APP_ENV == 'production':
+    required_settings = (
+        'MYSQL_HOST',
+        'MYSQL_USER',
+        'MYSQL_PASSWORD',
+        'MYSQL_DB',
+        'MYSQL_PORT',
+        'ADMIN_EMAIL',
+        'RECEPTIONIST_EMAIL',
+        'PUBLIC_DEMO_ADMIN_EMAIL',
+        'PUBLIC_DEMO_RECEPTIONIST_EMAIL',
+        'SECRET_KEY',
+        'JWT_SECRET_KEY',
+        'CORS_ORIGINS',
+    )
+    missing_settings = [
+        name for name in required_settings
+        if not os.getenv(name) or not os.getenv(name).strip()
+    ]
+    if missing_settings:
+        raise RuntimeError(
+            'Missing required production environment variables: '
+            + ', '.join(missing_settings)
+        )
+
+    SECRET_KEY = os.environ['SECRET_KEY']
+    JWT_SECRET_KEY = os.environ['JWT_SECRET_KEY']
+    placeholder_prefixes = ('your_', 'replace_with_', 'change_')
+    if any(
+        value.strip().lower().startswith(placeholder_prefixes)
+        for value in (SECRET_KEY, JWT_SECRET_KEY, os.environ['MYSQL_PASSWORD'])
+    ):
+        raise RuntimeError('Production secrets and database passwords must not be example placeholders')
+    if len(SECRET_KEY) < 32 or len(JWT_SECRET_KEY) < 32:
+        raise RuntimeError('Production SECRET_KEY and JWT_SECRET_KEY must be at least 32 characters')
+    if SECRET_KEY == JWT_SECRET_KEY:
+        raise RuntimeError('Production SECRET_KEY and JWT_SECRET_KEY must be different')
+
+    CORS_ORIGINS = [
+        origin.strip()
+        for origin in os.environ['CORS_ORIGINS'].split(',')
+        if origin.strip()
+    ]
+    if not CORS_ORIGINS:
+        raise RuntimeError('CORS_ORIGINS must contain at least one HTTPS frontend origin')
+    for origin in CORS_ORIGINS:
+        parsed_origin = urlsplit(origin)
+        if (
+            parsed_origin.scheme != 'https'
+            or not parsed_origin.netloc
+            or parsed_origin.path not in ('', '/')
+            or parsed_origin.query
+            or parsed_origin.fragment
+            or '*' in origin
+        ):
+            raise RuntimeError(
+                'Production CORS_ORIGINS must contain HTTPS origins without wildcards or paths'
+            )
+
+    MYSQL_HOST = os.environ['MYSQL_HOST']
+    MYSQL_USER = os.environ['MYSQL_USER']
+    MYSQL_PASSWORD = os.environ['MYSQL_PASSWORD']
+    MYSQL_DB = os.environ['MYSQL_DB']
+    MYSQL_PORT = os.environ['MYSQL_PORT']
+    if MYSQL_USER.casefold() == 'root' or MYSQL_USER.rsplit('.', 1)[-1].casefold() == 'root':
+        raise RuntimeError('Production MYSQL_USER must be a dedicated non-root database account')
+
+    PRIVATE_ADMIN_EMAIL = os.environ['ADMIN_EMAIL'].strip().casefold()
+    PRIVATE_RECEPTIONIST_EMAIL = os.environ['RECEPTIONIST_EMAIL'].strip().casefold()
+    PUBLIC_DEMO_ADMIN_EMAIL = os.environ['PUBLIC_DEMO_ADMIN_EMAIL'].strip().casefold()
+    PUBLIC_DEMO_RECEPTIONIST_EMAIL = os.environ['PUBLIC_DEMO_RECEPTIONIST_EMAIL'].strip().casefold()
+    account_emails = (
+        PRIVATE_ADMIN_EMAIL,
+        PRIVATE_RECEPTIONIST_EMAIL,
+        PUBLIC_DEMO_ADMIN_EMAIL,
+        PUBLIC_DEMO_RECEPTIONIST_EMAIL,
+    )
+    if len(set(account_emails)) != len(account_emails):
+        raise RuntimeError('Private and public demo accounts must use distinct email addresses')
+else:
+    MYSQL_HOST = os.getenv('MYSQL_HOST', 'localhost')
+    MYSQL_USER = os.getenv('MYSQL_USER', 'root')
+    MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
+    MYSQL_DB = os.getenv('MYSQL_DB', 'ovms_db')
+    MYSQL_PORT = os.getenv('MYSQL_PORT', '3306')
+    PRIVATE_ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', '').strip().casefold()
+    PRIVATE_RECEPTIONIST_EMAIL = os.getenv('RECEPTIONIST_EMAIL', '').strip().casefold()
+    PUBLIC_DEMO_ADMIN_EMAIL = os.getenv('PUBLIC_DEMO_ADMIN_EMAIL', '').strip().casefold()
+    PUBLIC_DEMO_RECEPTIONIST_EMAIL = os.getenv(
+        'PUBLIC_DEMO_RECEPTIONIST_EMAIL',
+        ''
+    ).strip().casefold()
+    SECRET_KEY = os.getenv('SECRET_KEY', 'change_this_secret_key')
+    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', SECRET_KEY)
+    CORS_ORIGINS = [
+        origin.strip()
+        for origin in os.getenv(
+            'CORS_ORIGINS',
+            'http://localhost:5173,http://127.0.0.1:5173'
+        ).split(',')
+        if origin.strip()
+    ]
+
 app = Flask(__name__)
-CORS(app)
+CORS(app, origins=CORS_ORIGINS)
 
 # ================= CONFIG =================
-MYSQL_HOST = os.getenv('MYSQL_HOST', 'localhost')
-MYSQL_USER = os.getenv('MYSQL_USER', 'root')
-MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
-MYSQL_DB = os.getenv('MYSQL_DB', 'ovms_db')
-MYSQL_PORT = os.getenv('MYSQL_PORT', '3306')
-SECRET_KEY = os.getenv('SECRET_KEY', 'change_this_secret_key')
-JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', SECRET_KEY)
-
 app.config['SQLALCHEMY_DATABASE_URI'] = (
     f"mysql+pymysql://{MYSQL_USER}:{quote_plus(MYSQL_PASSWORD)}@{MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DB}"
 )
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = SECRET_KEY
 app.config['JWT_SECRET_KEY'] = JWT_SECRET_KEY
+app.config['APP_ENV'] = APP_ENV
+app.config['MYSQL_DB'] = MYSQL_DB
+app.config['PUBLIC_DEMO_ACCOUNT_EMAILS'] = frozenset(
+    email for email in (PUBLIC_DEMO_ADMIN_EMAIL, PUBLIC_DEMO_RECEPTIONIST_EMAIL) if email
+)
+
+if APP_ENV == 'production':
+    mysql_ssl_ca = os.getenv('MYSQL_SSL_CA', '').strip() or None
+    mysql_tls_context = ssl.create_default_context(cafile=mysql_ssl_ca)
+    mysql_tls_context.minimum_version = ssl.TLSVersion.TLSv1_2
+    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+        'connect_args': {'ssl': mysql_tls_context},
+        'pool_pre_ping': True,
+        'pool_recycle': 300,
+    }
 
 db = SQLAlchemy(app)
 
@@ -47,6 +162,9 @@ IST = pytz.timezone('Asia/Kolkata')
 
 def get_ist_now():
     return datetime.now(IST)
+
+def is_public_demo_account(user):
+    return (user.email or '').strip().casefold() in app.config['PUBLIC_DEMO_ACCOUNT_EMAILS']
 
 # ================= MODELS =================
 
@@ -556,6 +674,9 @@ def delete_visitor(current_user, visitor_id):
     if current_user.role != 'admin':
         return jsonify({'message': 'Unauthorized. Admin access required.'}), 403
 
+    if is_public_demo_account(current_user):
+        return jsonify({'message': 'Deletion is disabled for public demo accounts.'}), 403
+
     visitor = Visitor.query.get(visitor_id)
     if not visitor:
         return jsonify({'message': 'Visitor not found'}), 404
@@ -617,39 +738,11 @@ def get_analytics(current_user):
         'pending_count': pending
     })
 
-# ================= SEEDER =================
-def seed_users():
-    admin_email = os.getenv('ADMIN_EMAIL', 'admin@company.com')
-    admin_password = os.getenv('ADMIN_PASSWORD', 'change_admin_password')
-    receptionist_email = os.getenv('RECEPTIONIST_EMAIL', 'receptionist@company.com')
-    receptionist_password = os.getenv('RECEPTIONIST_PASSWORD', 'change_receptionist_password')
-
-    admin = User.query.filter_by(email=admin_email).first()
-    if not admin:
-        hashed_pw = bcrypt.hashpw(admin_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-        admin = User(email=admin_email, password=hashed_pw, role='admin')
-        db.session.add(admin)
-        print(f"Seeded: {admin_email} (admin)")
-    else:
-        if admin.role != 'admin':
-            admin.role = 'admin'
-            print(f"Updated {admin_email} role to admin")
-
-    if not User.query.filter_by(email=receptionist_email).first():
-        hashed_pw = bcrypt.hashpw(receptionist_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-        receptionist = User(email=receptionist_email, password=hashed_pw, role='receptionist')
-        db.session.add(receptionist)
-        print(f"Seeded: {receptionist_email} (receptionist)")
-
-    db.session.commit()
-
 # ================= MAIN =================
 
 if __name__ == '__main__':
-    with app.app_context():
-        # Ensure tables exist
-        db.create_all()
-        seed_users() 
-
-    # Run on 5001 to prevent conflicts
-    app.run(host='0.0.0.0', port=5001, debug=True)
+    app.run(
+        host='127.0.0.1',
+        port=int(os.getenv('PORT', '5001')),
+        debug=APP_ENV == 'development',
+    )

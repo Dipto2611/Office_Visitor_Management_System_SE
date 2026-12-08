@@ -1,18 +1,28 @@
 import os
 
 import bcrypt
+from dotenv import load_dotenv
 
-from app import app, db, User
+def main():
+    load_dotenv()
 
-ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', 'admin@company.com')
-ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'change_admin_password')
+    admin_email = os.getenv('ADMIN_EMAIL')
+    admin_password = os.getenv('ADMIN_PASSWORD')
+    if not admin_email or not admin_password:
+        raise RuntimeError('Set ADMIN_EMAIL and ADMIN_PASSWORD explicitly before resetting a password')
 
-with app.app_context():
-    u = User.query.filter_by(email=ADMIN_EMAIL).first()
-    if u:
-        hashed = bcrypt.hashpw(ADMIN_PASSWORD.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-        u.password = hashed
-        db.session.commit()
-        print(f'Password reset successfully for {ADMIN_EMAIL}!')
-    else:
-        print(f'User {ADMIN_EMAIL} not found!')
+    from app import app, db, User
+
+    with app.app_context():
+        user = User.query.filter_by(email=admin_email).first()
+        if user:
+            hashed = bcrypt.hashpw(admin_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+            user.password = hashed
+            db.session.commit()
+            print(f'Password reset successfully for {admin_email}!')
+        else:
+            print(f'User {admin_email} not found!')
+
+
+if __name__ == '__main__':
+    main()

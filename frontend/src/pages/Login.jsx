@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Users, Mail, Lock, Loader2, ChevronRight, Zap } from 'lucide-react';
 
-const DEMO_ADMIN_EMAIL = 'admin@company.com';
-const DEMO_ADMIN_PASSWORD = 'change_admin_password';
-const DEMO_RECEPTIONIST_EMAIL = 'receptionist@company.com';
-const DEMO_RECEPTIONIST_PASSWORD = 'change_receptionist_password';
+const DEMO_ADMIN_EMAIL = import.meta.env.VITE_DEMO_ADMIN_EMAIL || '';
+const DEMO_ADMIN_PASSWORD = import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '';
+const DEMO_RECEPTIONIST_EMAIL = import.meta.env.VITE_DEMO_RECEPTIONIST_EMAIL || '';
+const DEMO_RECEPTIONIST_PASSWORD = import.meta.env.VITE_DEMO_RECEPTIONIST_PASSWORD || '';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -65,6 +65,7 @@ export default function Login() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
+                disabled={!DEMO_ADMIN_EMAIL || !DEMO_ADMIN_PASSWORD}
                 onClick={() => { setEmail(DEMO_ADMIN_EMAIL); setPassword(DEMO_ADMIN_PASSWORD); }}
                 className="py-2.5 px-3 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-xs font-bold text-slate-600 hover:text-indigo-600 transition-all active:scale-[0.98]"
               >
@@ -72,6 +73,7 @@ export default function Login() {
               </button>
               <button
                 type="button"
+                disabled={!DEMO_RECEPTIONIST_EMAIL || !DEMO_RECEPTIONIST_PASSWORD}
                 onClick={() => { setEmail(DEMO_RECEPTIONIST_EMAIL); setPassword(DEMO_RECEPTIONIST_PASSWORD); }}
                 className="py-2.5 px-3 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-xs font-bold text-slate-600 hover:text-indigo-600 transition-all active:scale-[0.98]"
               >

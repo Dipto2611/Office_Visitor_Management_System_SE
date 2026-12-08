@@ -98,12 +98,11 @@ OVMS_SEModel/
 │   ├── public/
 │   └── src/
 ├── live_sql.txt
-├── test_newstd.csv
-├── test_students.csv
 └── credentials.txt   # local-only, not for GitHub
 ```
 
 > Local files such as `.env`, `credentials.txt`, virtual environments, `node_modules`, build folders, and Python cache files are intentionally excluded from GitHub.
+> Local-only visitor test CSVs are also excluded from version control.
 
 ## Prerequisites
 
@@ -152,7 +151,7 @@ pip install -r requirements.txt
 
 ### 3. Configure Environment Variables
 
-Create a local `.env` file in the `backend` folder using the example configuration as a template.
+Create a local `backend/.env` file using `backend/.env.example` as a template. Development mode defaults to local settings; production mode requires explicit database settings, independent secret keys, HTTPS frontend origins, and distinct private/public account emails.
 
 Example:
 
@@ -163,13 +162,18 @@ MYSQL_USER=your_mysql_username
 MYSQL_PASSWORD=your_mysql_password
 MYSQL_DB=ovms_db
 
-SECRET_KEY=your_secret_key
-JWT_SECRET_KEY=your_jwt_secret_key
+APP_ENV=development
+SECRET_KEY=replace_with_a_random_secret_at_least_32_characters
+JWT_SECRET_KEY=use_a_different_random_secret_at_least_32_characters
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+MYSQL_SSL_CA=
 ```
 
 Replace the values with your own local setup.
 
 > Do not commit `.env` files to GitHub.
+> Production must set `APP_ENV=production`, distinct strong `SECRET_KEY` and `JWT_SECRET_KEY` values, database connection variables, four distinct `ADMIN_EMAIL`, `RECEPTIONIST_EMAIL`, `PUBLIC_DEMO_ADMIN_EMAIL`, and `PUBLIC_DEMO_RECEPTIONIST_EMAIL` values, and comma-separated HTTPS `CORS_ORIGINS`. Use a dedicated non-root MySQL account for the app. Production connections require TLS 1.2+ with certificate-chain and hostname verification; Python's system CA store is used unless `MYSQL_SSL_CA` points to a CA bundle. SQLAlchemy enables connection pre-ping and recycles pooled connections every five minutes.
+> Never place backend database credentials or signing keys in frontend `VITE_` variables.
 
 ## Database Setup
 
@@ -189,9 +193,12 @@ The database name should match:
 MYSQL_DB=ovms_db
 ```
 
-The application creates and manages the required tables through the backend.
+Tables and initial accounts are created only by explicitly running `backend/init_db.py` against an empty database. It requires `OVMS_ALLOW_DB_INIT=YES`, `OVMS_INIT_CONFIRM_DB` to exactly match `MYSQL_DB`, and `OVMS_INIT_CONFIRM_HOST` to exactly match `MYSQL_HOST`; it refuses databases that already contain tables or views. Configure unique credentials and email addresses for the private Admin, private Receptionist, public demo Admin, and public demo Receptionist before running it. It does not migrate an existing schema or reset existing passwords.
+
+The public demo Admin retains the Admin role and existing workflows, except visitor deletion is rejected server-side for designated public demo accounts. The private Admin remains fully privileged. There is no public password-change endpoint; do not use private account credentials as demo credentials.
 
 > The repository does not include a live database, personal database credentials, or private database passwords. Each user must configure their own local MySQL setup.
+> Do not run the initializer against historical or production data without verifying the configured host and database name. No database initialization is performed automatically at application startup.
 
 ## Running the Application
 
@@ -212,7 +219,15 @@ Backend URL:
 http://localhost:5001
 ```
 
-The recommended backend startup method is `python app.py`.
+For Windows local development, use the project virtual environment's Python. `APP_ENV=development` enables Flask debug mode; production must use Gunicorn with debug disabled. Direct startup does not create tables or seed accounts.
+
+For Linux production hosting, run the backend from its directory with:
+
+```bash
+gunicorn --bind 0.0.0.0:$PORT app:app
+```
+
+Set `APP_ENV=production` in the hosting environment. On Render, set `PYTHON_VERSION=3.12.10` to match the locally tested runtime; this avoids relying on Render's current 3.14 default, which has not been validated with the pinned packages. The production app refuses missing or example secret/database values, rejects the TiDB `root` account, and requires HTTPS frontend origins in `CORS_ORIGINS`. Configure `MYSQL_USER` as a dedicated non-root TiDB account with the instance-generated username prefix. Database initialization credentials and private account passwords are for the approved one-time initializer only; do not add them to the deployed service environment.
 
 ### Start the Frontend
 
@@ -229,6 +244,10 @@ Frontend URL:
 ```text
 http://localhost:5173
 ```
+
+### Vercel Frontend
+
+Set the Vercel project root directory to `frontend`, use the Vite framework preset, build with `npm run build`, and use `dist` as the output directory. `frontend/vercel.json` provides the SPA fallback required by the app's `BrowserRouter`. Configure `VITE_API_URL` to the Render API URL ending in `/api`; configure `VITE_DEMO_*` only with the dedicated public demo-account credentials. Do not put database credentials or private signing keys in Vercel.
 
 ## Application Workflow
 
@@ -323,7 +342,7 @@ The project includes:
 - Environment-based secret keys
 - Local-only credential handling
 
-Sensitive files such as `.env` and `credentials.txt` must remain local and must never be committed to GitHub.
+Sensitive files such as `.env`, `credentials.txt`, database passwords, and signing keys must remain local and must never be committed to GitHub. `frontend/.env` may contain only public frontend configuration. Any `VITE_DEMO_*` login values are included in the public browser bundle and must match only the dedicated public demo accounts for fictional portfolio data, never private account credentials.
 
 ## Troubleshooting
 
